@@ -34,6 +34,12 @@ import type { DriveMeta, Car, NamedPlace, StoredDrive } from './history/types';
 import './print.css';
 
 type Phase = 'idle' | 'loading' | 'done' | 'error';
+
+// QR deep link: the other device scanned #sync=CODE, so the app opens with the sync panel joined.
+function syncCodeFromLink(): string | undefined {
+  const m = /[#&]sync=([A-Za-z0-9]+)/.exec(window.location.hash);
+  return m ? m[1].toUpperCase() : undefined;
+}
 type Tab = 'analyze' | 'history' | 'garage';
 
 export default function App() {
@@ -62,8 +68,8 @@ export default function App() {
   const [tookMs, setTookMs] = useState<number | null>(null);
   const [showExpert, setShowExpert] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
-  const [showSync, setShowSync] = useState(false);
-  const [syncCode, setSyncCode] = useState<string | undefined>(undefined);
+  const [syncCode, setSyncCode] = useState<string | undefined>(syncCodeFromLink);
+  const [showSync, setShowSync] = useState(() => syncCode !== undefined);
   const [tab, setTab] = useState<Tab>('analyze');
   const [history, setHistory] = useState<DriveMeta[]>([]);
   const [garageDrives, setGarageDrives] = useState<StoredDrive[]>([]);
@@ -82,26 +88,23 @@ export default function App() {
     return () => clearTimeout(id);
   }, [history, cars, places]);
 
-  // QR deep link: the other device scanned #sync=CODE — open the panel joined.
+  // The deep link already opened the sync panel through the initial state; drop it from the address bar.
   useEffect(() => {
-    const m = /[#&]sync=([A-Za-z0-9]+)/.exec(window.location.hash);
-    if (m) {
-      setSyncCode(m[1].toUpperCase());
-      setShowSync(true);
-      window.history.replaceState(null, '', window.location.pathname);
-    }
+    if (/[#&]sync=/.test(window.location.hash)) window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
   // Each car remembers its own €/L (a diesel and a petrol differ); "No car"
-  // falls back to the last globally-entered price.
-  useEffect(() => {
+  // falls back to the last globally-entered price. Set during render when the
+  // car changes, so the old car's price never shows for a frame.
+  const [priceCarVin, setPriceCarVin] = useState(selectedCarVin);
+  if (priceCarVin !== selectedCarVin) {
+    setPriceCarVin(selectedCarVin);
     const c = cars.find((x) => x.vin === selectedCarVin);
     if (c?.pricePerL) setPricePerL(c.pricePerL);
     else if (!selectedCarVin) {
       try { setPricePerL(localStorage.getItem('hrvadrive.pricePerL') ?? ''); } catch { /* ignore */ }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCarVin]);
+  }
   useEffect(() => {
     if (tab !== 'garage') return;
     listDrives()

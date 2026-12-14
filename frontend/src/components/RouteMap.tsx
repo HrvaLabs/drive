@@ -54,9 +54,8 @@ export default function RouteMap({ route, events, places = [], onMapClick, rpm }
     const id = setInterval(() => setReplayT((cur) => Math.min(tEnd, (cur ?? t0) + mult / 10)), 100);
     return () => clearInterval(id);
   }, [playing, mult, t0, tEnd]);
-  useEffect(() => {
-    if (replayT != null && replayT >= tEnd) setPlaying(false);
-  }, [replayT, tEnd]);
+  // Stop at the end of the drive, set during render so the finished replay never shows a pause button.
+  if (playing && replayT != null && replayT >= tEnd) setPlaying(false);
   if (route.length === 0) {
     return (
       <section className="card">

@@ -15,7 +15,7 @@ interface Props {
 // server only relays the handshake and stores nothing.
 export default function SyncOverlay({ onClose, onSynced, initialCode, start = startSync }: Props) {
   const [mode, setMode] = useState<'idle' | 'host' | 'join'>(initialCode ? 'join' : 'idle');
-  const [code, setCode] = useState(initialCode ?? '');
+  const [code, setCode] = useState(initialCode?.trim().toUpperCase() ?? '');
   const [joinInput, setJoinInput] = useState(initialCode ?? '');
   const [status, setStatus] = useState('');
   const [done, setDone] = useState(false);
@@ -42,8 +42,10 @@ export default function SyncOverlay({ onClose, onSynced, initialCode, start = st
     session.current = start('join', clean, events);
   };
 
+  // A deep-linked code is already in the initial state, so this only opens the connection.
   useEffect(() => {
-    if (initialCode) join(initialCode);
+    const clean = initialCode?.trim().toUpperCase();
+    if (clean) session.current = start('join', clean, events);
     return () => session.current?.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
